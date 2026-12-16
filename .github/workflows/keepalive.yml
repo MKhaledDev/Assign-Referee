@@ -1,0 +1,16 @@
+# بيعمل طلب بسيط على قاعدة البيانات مرتين في الأسبوع عشان Supabase المجاني ما يوقفش المشروع.
+# محتاج Secrets في GitHub: SUPABASE_URL و SUPABASE_ANON_KEY (Settings → Secrets and variables → Actions)
+name: keepalive
+on:
+  schedule:
+    - cron: "0 9 * * 1,4"
+  workflow_dispatch:
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          curl -fsS -X POST "${{ secrets.SUPABASE_URL }}/rest/v1/rpc/ping" \
+            -H "apikey: ${{ secrets.SUPABASE_ANON_KEY }}" \
+            -H "Authorization: Bearer ${{ secrets.SUPABASE_ANON_KEY }}" \
+            -H "Content-Type: application/json" -d '{}'
