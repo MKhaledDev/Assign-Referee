@@ -1,0 +1,159 @@
+(()=>{
+"use strict";
+const CFG=window.CFG||{};
+const S={sb:null,admin:false,refs:[],assigns:[],slots:[],me:null,tab:'refs',aFilter:'all',rQ:'',pick:new Set(),pArea:'all',pQ:'',aOnly:false,I:null};
+const AREAS=['أكتوبر','المهندسين'];
+const $=(s,r=document)=>r.querySelector(s);
+function h(tag,at,...kids){const e=document.createElement(tag);for(const[k,v]of Object.entries(at||{})){if(v==null||v===false)continue;if(k==='class')e.className=v;else if(k==='value'||k==='checked'||k==='disabled'||k==='selected')e[k]=v;else if(k.startsWith('on'))e.addEventListener(k.slice(2),v);else e.setAttribute(k,v===true?'':v)}for(const c of kids.flat(9)){if(c==null||c===false)continue;e.append(c.nodeType?c:document.createTextNode(String(c)))}return e}
+function toast(m){const t=h('div',{class:'toast'},m);document.body.append(t);setTimeout(()=>t.remove(),3200)}
+function modal(title,body,acts){const ov=h('div',{class:'ov'});const close=()=>ov.remove();ov.addEventListener('mousedown',e=>{if(e.target===ov)close()});ov.append(h('div',{class:'md'},h('h2',{},title),body,acts?h('div',{class:'mact'},acts(close)):null));$('#layer').append(ov);return close}
+function confirmBox(msg,onYes,label='تأكيد'){modal('متأكد؟',h('p',{},msg),c=>[h('button',{class:'btn red',onclick:()=>{c();onYes()}},label),h('button',{class:'btn gh',onclick:c},'إلغاء')])}
+const fmtDate=d=>{try{return new Date(d+'T12:00:00').toLocaleDateString('ar-EG',{weekday:'long',day:'numeric',month:'long'})}catch{return d||''}};
+const fmtTime=t=>{if(!t)return'';const[a,b]=t.split(':').map(Number);return new Date(2000,0,1,a,b).toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit',hour12:true})};
+const dtOf=a=>new Date((a.date||'2000-01-01')+'T'+(a.time||'00:00'));
+const url=()=>location.origin+location.pathname;
+const areasList=()=>[...new Set([...AREAS,...S.refs.map(r=>r.area).filter(Boolean)])];
+function stats(rid){const m=S.slots.filter(s=>s.refId===rid);return{total:m.length,acc:m.filter(s=>s.status==='accepted').length,pen:m.filter(s=>s.status==='pending').length,dec:m.filter(s=>s.status==='declined').length}}
+const wa=(phone,msg)=>{let p=(phone||'').replace(/\D/g,'');if(p.startsWith('00'))p=p.slice(2);else if(p.startsWith('0'))p='2'+p;return'https://wa.me/'+p+'?text='+encodeURIComponent(msg)};
+const inviteMsg=r=>`أهلاً ${r.name} 👋\nاتسجّلت في Assign Refers (تحكيم سلة الجيزة).\nالرابط: ${url()}\nللتسجيل أول مرة اختار "أول مرة؟ سجّل" واكتب:\n• الإيميل: ${r.email||'(الإيميل)'}\n• كود الحكم: ${r.code}\n• وباسورد من اختيارك (٦ حروف على الأقل).`;
+const assignMsg=(a,r)=>`أهلاً ${r.name} 🏀\nاتعيّنت في ماتش:\n• النوع: ${a.type}\n• اليوم: ${fmtDate(a.date)}\n• المكان: ${a.venue}\n• الساعة: ${fmtTime(a.time)}\nادخل على ${url()} وأكّد: موافق ولا رفض.`;
+async function copy(t){try{await navigator.clipboard.writeText(t);toast('اتنسخ ✓')}catch{toast('انسخ الرسالة يدوي من المربع')}}
+const slotRef=s=>S.refs.find(r=>r.id===s.refId);
+const iso=()=>new Date().toISOString();
+
+/* ---- mapping DB rows ---- */
+const mRef=r=>({id:r.id,name:r.name,area:r.area||'',phone:r.phone||'',email:r.email||'',code:r.code,userId:r.user_id});
+const mA=a=>({id:a.id,type:a.type,date:a.game_date,time:(a.game_time||'').slice(0,5),venue:a.venue,note:a.note||'',editedAt:a.edited_at});
+const mS=s=>({id:s.id,assignId:s.assignment_id,refId:s.referee_id,status:s.status,note:s.note||'',by:s.changed_by||''});
+
+/* ---- data ---- */
+async function load(){const[r,a,s]=await Promise.all([S.sb.from('referees').select('*'),S.sb.from('assignments').select('*'),S.sb.from('slots').select('*')]);
+ if(r.error||a.error||s.error){console.warn(r.error,a.error,s.error);toast('مشكلة في تحميل البيانات');return false}
+ S.refs=r.data.map(mRef);S.assigns=a.data.map(mA);S.slots=s.data.map(mS);return true}
+async function sync(){if(await load())refresh()}
+async function db(q,ok){const list=[].concat(q);const res=await Promise.all(list);const bad=res.find(x=>x.error);if(bad){console.warn(bad.error);toast('حصلت مشكلة: '+(bad.error.message||'جرّب تاني'));return null}if(ok)toast(ok);await sync();return res}
+let tm;const reload=()=>{clearTimeout(tm);tm=setTimeout(sync,400)};
+let live=false;function goLive(){if(live)return;live=true;try{S.sb.channel('ar').on('postgres_changes',{event:'*',schema:'public'},reload).subscribe()}catch{}setInterval(()=>{if(!document.hidden&&(S.admin||S.me))sync()},60000)}
+
+/* ---- header / routing ---- */
+function drawHdr(){const x=$('#hdr');x.replaceChildren();const out=h('button',{class:'btn sm gh',style:'color:#fff;border-color:rgba(255,255,255,.4)',onclick:logout},'خروج');
+ if(S.admin)x.append(h('span',{class:'pill'},'وضع المسؤول'),' ',out);else if(S.me){const r=S.refs.find(r=>r.id===S.me);x.append(h('span',{class:'pill'},r?r.name:''),' ',out)}}
+async function logout(){await S.sb.auth.signOut();S.admin=false;S.me=null;S.refs=[];S.assigns=[];S.slots=[];drawHdr();mountLogin()}
+function route(){if(S.admin)return mountAdmin();if(S.me)return drawReferee();$('#app').replaceChildren(h('div',{class:'empty card'},h('h2',{},'حسابك مش مربوط بحكم'),'تواصل مع المسؤول.',h('div',{style:'margin-top:10px'},h('button',{class:'btn gh',onclick:logout},'خروج'))))}
+function refresh(){if(S.admin)updAdmin();else if(S.me)drawReferee();drawHdr()}
+async function enter(){const{data:{session}}=await S.sb.auth.getSession();if(!session){drawHdr();mountLogin();return}
+ const a=await S.sb.rpc('am_i_admin');S.admin=!!a.data;if(!await load()){return}
+ S.me=S.admin?null:(S.refs[0]?.id||null);drawHdr();route();goLive()}
+
+/* ---- login / register ---- */
+function mountLogin(mode='login'){const reg=mode==='reg';const em=h('input',{type:'email',placeholder:'الإيميل',autocomplete:'email',dir:'ltr'});const pw=h('input',{type:'password',placeholder:reg?'اختار باسورد (٦ حروف على الأقل)':'الباسورد',autocomplete:reg?'new-password':'current-password'});const cd=h('input',{placeholder:'كود الحكم',autocomplete:'off',style:'text-align:center;letter-spacing:3px;font-weight:800;text-transform:uppercase'});const err=h('div',{class:'err'});
+ const btn=h('button',{class:'btn',onclick:go},reg?'تسجيل':'دخول');
+ async function go(){err.textContent='';const email=em.value.trim().toLowerCase();if(!email||pw.value.length<6){err.textContent='اكتب الإيميل وباسورد ٦ حروف على الأقل.';return}btn.disabled=true;
+  if(reg){const r=await S.sb.auth.signUp({email,password:pw.value,options:{data:{code:cd.value.trim().toUpperCase()}}});
+   if(r.error){err.textContent='التسجيل مرفضش: اتأكد إن الإيميل والكود زي ما المسؤول سجّلهم، أو إن الحساب مش متسجّل قبل كده.';btn.disabled=false;return}
+   if(!r.data.session){const l=await S.sb.auth.signInWithPassword({email,password:pw.value});if(l.error){err.textContent='الحساب اتعمل بس محتاج تأكيد إيميل — المسؤول لازم يقفل "Confirm email" في Supabase.';btn.disabled=false;return}}}
+  else{const l=await S.sb.auth.signInWithPassword({email,password:pw.value});if(l.error){err.textContent='الإيميل أو الباسورد غلط.';btn.disabled=false;return}}
+  await enter()}
+ [em,pw,cd].forEach(i=>i.addEventListener('keydown',e=>{if(e.key==='Enter')go()}));
+ const ball='<svg class="ball" width="64" height="64" viewBox="0 0 48 48"><circle cx="24" cy="24" r="22" fill="#F77F00"/><g fill="none" stroke="#14213D" stroke-width="2.2"><path d="M2 24h44M24 2v44"/><path d="M8 8c10 8 10 24 0 32M40 8c-10 8-10 24 0 32"/></g></svg>';
+ const card=h('div',{class:'card login'},h('h2',{style:'text-align:center'},reg?'تسجيل أول مرة':'تسجيل الدخول'),h('p',{class:'muted',style:'text-align:center'},reg?'اكتب الإيميل والكود اللي المسؤول بعتهولك.':'للحكام والمسؤول.'),h('div',{class:'fld'},em),reg?h('div',{class:'fld'},cd):null,h('div',{class:'fld'},pw),err,btn,h('div',{style:'margin-top:12px;text-align:center'},h('button',{class:'btn sm gh',onclick:()=>mountLogin(reg?'login':'reg')},reg?'عندي حساب — دخول':'أول مرة؟ سجّل')));
+ $('#app').replaceChildren(card);card.insertAdjacentHTML('afterbegin',ball)}
+
+/* ---- referee view ---- */
+const stTag=s=>h('span',{class:'tag '+(s==='accepted'?'ok':s==='declined'?'no':'wt')},s==='accepted'?'وافق ✓':s==='declined'?'رفض ✕':'مستني الرد');
+function drawReferee(){const a=$('#app');const r=S.refs.find(r=>r.id===S.me);if(!r)return;const my=S.slots.filter(s=>s.refId===r.id).map(s=>({s,a:S.assigns.find(x=>x.id===s.assignId)})).filter(x=>x.a);const st=stats(r.id);
+ const card=({s,a})=>{const past=dtOf(a)<new Date(Date.now()-3*3600e3);return h('div',{class:'card gm'},h('div',{class:'hd'},h('div',{class:'big'},a.type),h('div',{style:'flex:1'}),stTag(s.status),a.editedAt&&s.status==='pending'?h('span',{class:'tag'},'اتعدّلت'):null),h('div',{class:'det'},h('span',{},'📅 '+fmtDate(a.date)),h('span',{},'🕐 '+fmtTime(a.time)),h('span',{},'📍 '+a.venue)),a.note?h('div',{class:'muted'},a.note):null,s.by==='admin'&&s.status!=='pending'?h('div',{class:'muted'},'(الرد ده اتعدّل من المسؤول)'):null,s.note?h('div',{class:'muted'},'ملاحظتك: '+s.note):null,
+  past?h('div',{class:'muted'},'الماتش ده خلص.'):h('div',{class:'acts',style:'margin-top:8px'},s.status!=='accepted'?h('button',{class:'btn grn',onclick:()=>respond(s,'accepted')},'موافق ✓'):null,s.status!=='declined'?h('button',{class:'btn red',onclick:()=>decline(s)},'مش هقدر ✕'):null))};
+ const sorted=f=>my.filter(f).sort((x,y)=>dtOf(x.a)-dtOf(y.a));const sec=(t,l)=>l.length?[h('h3',{},t),...l.map(card)]:[];
+ a.replaceChildren(h('div',{class:'card'},h('div',{class:'person'},h('div',{class:'av'},r.name[0]),h('div',{class:'pi'},h('b',{style:'font-size:18px'},r.name),h('span',{class:'muted'},'منطقة '+(r.area||'—'))))),
+  h('div',{class:'stats'},h('div',{},h('div',{class:'big-n'},st.acc),h('span',{},'ماتشات مؤكدة')),h('div',{},h('div',{class:'big-n'},st.pen),h('span',{},'مستنية ردك')),h('div',{},h('div',{class:'big-n'},st.dec),h('span',{},'رفضتها'))),
+  my.length?[...sec('محتاجة ردك',sorted(x=>x.s.status==='pending')),...sec('مؤكدة',sorted(x=>x.s.status==='accepted')),...sec('مرفوضة',sorted(x=>x.s.status==='declined'))]:h('div',{class:'empty card'},'لسه مفيش تعيينات ليك. أول ما المسؤول يعيّنك هتظهر هنا.'),
+  h('p',{class:'muted',style:'text-align:center;margin-top:18px'},'تفاصيل الماتش (اليوم/المكان/الساعة) بيعدّلها المسؤول بس.'))}
+const respond=async(s,status,note='')=>{const r=await S.sb.rpc('respond',{p_slot:s.id,p_status:status,p_note:note});if(r.error){toast('مقدرتش أسجّل الرد — جرّب تاني');return}toast(status==='accepted'?'تم التأكيد ✓':'تم تسجيل الرفض');sync()};
+function decline(s){const n=h('textarea',{rows:2,placeholder:'السبب (اختياري)'});modal('مش هتقدر تنزل الماتش؟',h('div',{class:'fld'},n),c=>[h('button',{class:'btn red',onclick:()=>{c();respond(s,'declined',n.value.trim())}},'تأكيد الرفض'),h('button',{class:'btn gh',onclick:c},'رجوع')])}
+
+/* ---- admin shell ---- */
+function mountAdmin(){$('#app').replaceChildren(h('div',{class:'tabs',id:'tabs'}),h('div',{id:'pane'}));drawTabs();mountTab()}
+function drawTabs(){const t=$('#tabs');if(!t)return;const decl=S.slots.filter(s=>s.status==='declined').length;
+ t.replaceChildren(...[['refs','👥 الحكام'],['new','➕ تعيين جديد'],['list','📋 التعيينات']].map(([k,l])=>h('button',{class:'tab'+(S.tab===k?' on':''),onclick:()=>{S.tab=k;drawTabs();mountTab()}},l,k==='list'&&decl?h('span',{class:'bdg'},decl):null)))}
+function mountTab(){({refs:mountRefs,new:mountNew,list:mountList})[S.tab]()}
+function updAdmin(){drawTabs();({refs:updRefs,new:updNew,list:updList})[S.tab]()}
+
+/* ---- admin: referees ---- */
+function mountRefs(){const p=$('#pane');const q=h('input',{placeholder:'ابحث بالاسم…',value:S.rQ,oninput:e=>{S.rQ=e.target.value;updRefs()}});
+ p.replaceChildren(h('div',{class:'row',style:'align-items:center;margin-bottom:4px'},h('div',{style:'flex:2'},q),h('div',{style:'flex:1;min-width:120px'},h('button',{class:'btn',style:'width:100%;justify-content:center',onclick:()=>editRef()},'+ إضافة حكم')),h('div',{style:'flex:1;min-width:120px'},h('button',{class:'btn sec',style:'width:100%;justify-content:center',onclick:importXlsx},'📥 استيراد Excel'))),h('div',{class:'chips',id:'rchips'}),h('div',{id:'rlist'}));updRefs()}
+function updRefs(){const ch=$('#rchips'),ls=$('#rlist');if(!ch)return;const areas=areasList();ch.replaceChildren(...['all',...areas].map(a=>h('button',{class:'chip'+(S.aFilter===a?' on':''),onclick:()=>{S.aFilter=a;updRefs()}},a==='all'?`الكل (${S.refs.length})`:`${a} (${S.refs.filter(r=>r.area===a).length})`)));
+ const q=S.rQ.trim();const list=S.refs.filter(r=>(S.aFilter==='all'||r.area===S.aFilter)&&(!q||r.name.includes(q)));
+ if(!S.refs.length){ls.replaceChildren(h('div',{class:'empty card'},h('h2',{},'ابدأ بإضافة الحكام'),'دوس "+ إضافة حكم" أو "استيراد Excel". كل حكم بيتعمله كود تبعته له.'));return}
+ if(!list.length){ls.replaceChildren(h('div',{class:'empty'},'مفيش نتايج.'));return}
+ const out=[];const grp=(t,l)=>{out.push(h('h3',{class:'gh3'},t,h('span',{class:'cnt'},l.length)));l.sort((a,b)=>a.name.localeCompare(b.name,'ar')).forEach(r=>out.push(refRow(r)))};
+ areasList().filter(a=>list.some(r=>r.area===a)).forEach(a=>grp('منطقة '+a,list.filter(r=>r.area===a)));const noA=list.filter(r=>!r.area);if(noA.length)grp('من غير منطقة',noA);ls.replaceChildren(...out)}
+function refRow(r){const st=stats(r.id);const act=!!r.userId;return h('div',{class:'card'},h('div',{class:'person'},h('div',{class:'av'},r.name[0]),h('div',{class:'pi'},h('b',{},r.name),h('span',{class:'muted'},[r.phone,r.email].filter(Boolean).join(' · ')||'—'),h('div',{},h('span',{class:'tag '+(act?'ok':'wt')},act?'الحساب مفعّل':'لسه ما سجّلش'),!r.email?h('span',{class:'tag no'},'ناقص إيميل'):null,h('span',{class:'tag'},'نزل '+st.acc+' ماتش'),st.pen?h('span',{class:'tag wt'},st.pen+' مستني'):null,st.dec?h('span',{class:'tag no'},st.dec+' رفض'):null)),
+  h('div',{class:'acts'},h('button',{class:'btn sm sec',onclick:()=>inviteBox(r)},'دعوة'),h('button',{class:'btn sm gh',onclick:()=>editRef(r)},'تعديل'),h('button',{class:'btn sm red',onclick:()=>confirmBox(`هتمسح ${r.name} وكل تعييناته؟`,()=>db(S.sb.from('referees').delete().eq('id',r.id),'اتمسح'),'مسح')},'مسح'))))}
+function editRef(r){const e=!!r;const f={name:h('input',{value:r?.name||'',placeholder:'اسم الحكم'}),area:h('input',{value:r?.area||'',list:'arl',placeholder:'أكتوبر / المهندسين / …'}),phone:h('input',{value:r?.phone||'',type:'tel',placeholder:'01xxxxxxxxx (للواتساب)'}),email:h('input',{value:r?.email||'',type:'email',dir:'ltr',placeholder:'لازم عشان يسجّل حسابه'})};
+ const dl=h('datalist',{id:'arl'},areasList().map(a=>h('option',{value:a})));const fl=(l,i)=>h('div',{class:'fld'},h('label',{},l),i);
+ modal(e?'تعديل بيانات الحكم':'إضافة حكم',h('div',{},fl('الاسم',f.name),fl('المنطقة (جروب)',f.area),dl,fl('رقم الموبايل',f.phone),fl('الإيميل',f.email)),c=>[h('button',{class:'btn',onclick:async()=>{const d={name:f.name.value.trim(),area:f.area.value.trim(),phone:f.phone.value.trim(),email:f.email.value.trim().toLowerCase()||null};if(!d.name){toast('اكتب الاسم');return}
+  if(e){if(await db(S.sb.from('referees').update(d).eq('id',r.id),'اتحفظ ✓'))c()}else{const x=await S.sb.from('referees').insert(d).select().single();if(x.error){toast('مقدرتش أضيفه: '+(x.error.message.includes('duplicate')?'الإيميل ده مستخدم':x.error.message));return}toast('اتضاف ✓');await sync();c();inviteBox(mRef(x.data))}}},'حفظ'),h('button',{class:'btn gh',onclick:c},'إلغاء')])}
+function inviteBox(r){const m=inviteMsg(r);modal('دعوة '+r.name,h('div',{},h('p',{class:'muted'},'كود الحكم: ',h('b',{style:'font-size:20px;letter-spacing:3px;color:var(--ord)'},r.code)),h('div',{class:'msgbox'},m),h('p',{class:'muted'},'ابعتها له واتساب. هو بيسجّل بالإيميل والكود ويختار الباسورد.')),c=>[h('a',{class:'btn grn',href:wa(r.phone,m),target:'_blank',rel:'noopener'},'واتساب'),r.email?h('a',{class:'btn sec',href:'mailto:'+r.email+'?subject='+encodeURIComponent('دعوة Assign Refers')+'&body='+encodeURIComponent(m)},'إيميل'):null,h('button',{class:'btn gh',onclick:()=>copy(m)},'نسخ'),h('button',{class:'btn gh',onclick:c},'قفل')])}
+
+/* ---- Excel import ---- */
+function loadXLSX(){return window.XLSX?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';s.onload=ok;s.onerror=no;document.head.append(s)})}
+function importXlsx(){const fi=h('input',{type:'file',accept:'.xlsx,.xls,.csv'});const out=h('div',{});let closeM;const key=(o,re)=>Object.keys(o).find(k=>re.test(String(k).trim()));
+ fi.onchange=async()=>{const f=fi.files[0];if(!f)return;out.replaceChildren(h('p',{class:'muted'},'بقرا الملف…'));
+  try{await loadXLSX();const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});const raw=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:'',raw:true});if(!raw.length){out.replaceChildren(h('p',{class:'err'},'الملف فاضي.'));return}
+   const k0=Object.keys(raw[0]);const kn=key(raw[0],/اسم|name/i)||k0[0],ka=key(raw[0],/منطقة|جروب|مجموعة|area|group/i),kp=key(raw[0],/موبايل|تليفون|هاتف|رقم|phone|mobile|tel/i),ke=key(raw[0],/ميل|email|mail/i);
+   const ph=v=>{let s=String(v??'').trim();if(/^\d{10}$/.test(s)&&s[0]==='1')s='0'+s;return s};
+   const rows=raw.map(r=>({name:String(r[kn]??'').trim(),area:ka?String(r[ka]??'').trim():'',phone:kp?ph(r[kp]):'',email:ke?String(r[ke]??'').trim().toLowerCase():''})).filter(r=>r.name);
+   rows.forEach(r=>r.dup=S.refs.some(x=>x.name===r.name&&(!r.phone||!x.phone||x.phone===r.phone)));const fresh=rows.filter(r=>!r.dup);
+   out.replaceChildren(h('p',{},`لقيت ${rows.length} اسم — الجداد: ${fresh.length}${rows.length-fresh.length?` (اتجاهل ${rows.length-fresh.length} موجودين قبل كده)`:''}`),fresh.some(r=>!r.email)?h('p',{class:'muted'},'⚠ اللي من غير إيميل هيتضافوا، بس مش هيعرفوا يسجّلوا لحد ما تكتب إيميلاتهم.'):null,h('div',{style:'max-height:220px;overflow:auto'},...rows.slice(0,60).map(r=>h('div',{class:'slot'},h('div',{class:'nm'},r.name),h('span',{class:'tag '+(r.dup?'gr':'')},r.dup?'موجود':(r.area||'من غير منطقة')),h('span',{class:'muted'},r.phone)))),rows.length>60?h('p',{class:'muted'},'… والباقي'):null,
+    h('button',{class:'btn',style:'margin-top:8px',disabled:!fresh.length,onclick:async()=>{if(await db(S.sb.from('referees').insert(fresh.map(r=>({name:r.name,area:r.area,phone:r.phone,email:r.email||null}))),`اتضاف ${fresh.length} حكم ✓`))closeM()}},`استيراد ${fresh.length} حكم`))}
+  catch(e){console.warn(e);out.replaceChildren(h('p',{class:'err'},'مقدرتش أقرا الملف. اتأكد إنه Excel أو CSV.'))}};
+ closeM=modal('استيراد الحكام من Excel',h('div',{},h('p',{class:'muted'},'الشيت الأول بس. الأعمدة (العناوين في أول صف): الاسم، المنطقة، الموبايل، الإيميل. لو مفيش عنوان للاسم بياخد أول عمود. الأسماء الموجودة بتتجاهل.'),h('div',{class:'fld'},fi),out),c=>[h('button',{class:'btn gh',onclick:c},'قفل')])}
+
+/* ---- admin: new assignment ---- */
+function mountNew(){const p=$('#pane');const I={type:h('input',{list:'tpl',placeholder:'دوري / كأس / ودية…'}),date:h('input',{type:'date'}),time:h('input',{type:'time'}),venue:h('input',{placeholder:'اسم النادي أو الصالة'}),note:h('input',{placeholder:'ملاحظة (اختياري)'})};S.I=I;
+ const fl=(l,i)=>h('div',{class:'fld'},h('label',{},l),i);const q=h('input',{placeholder:'ابحث عن حكم…',value:S.pQ,oninput:e=>{S.pQ=e.target.value;updNew()}});
+ p.replaceChildren(h('div',{class:'gcols'},
+  h('div',{},h('h2',{},'١. اختار الحكام'),h('p',{class:'muted'},'علّم على اللي هيتعيّنوا.'),q,h('div',{class:'chips',id:'pchips'}),h('div',{id:'plist'})),
+  h('div',{},h('h2',{},'٢. تفاصيل التعيينة'),h('datalist',{id:'tpl'},['دوري','كأس','ودية','دور مجموعات','نصف نهائي','نهائي'].map(t=>h('option',{value:t}))),fl('نوع التعيينة',I.type),h('div',{class:'row'},fl('اليوم',I.date),fl('الساعة',I.time)),fl('النادي / الصالة',I.venue),fl('ملاحظة',I.note),h('div',{class:'muted',id:'dprev'}))),
+  h('div',{class:'bar'},h('div',{id:'pcount',style:'flex:1;font-weight:700'}),h('button',{class:'btn',onclick:submitNew},'تعيين وإرسال')));
+ I.date.addEventListener('input',()=>{$('#dprev').textContent=I.date.value?fmtDate(I.date.value):''});updNew()}
+function updNew(){const pc=$('#pchips');if(!pc)return;pc.replaceChildren(...['all',...areasList()].map(a=>h('button',{class:'chip'+(S.pArea===a?' on':''),onclick:()=>{S.pArea=a;updNew()}},a==='all'?'الكل':a)));
+ S.pick.forEach(id=>{if(!S.refs.some(r=>r.id===id))S.pick.delete(id)});const q=S.pQ.trim();const list=S.refs.filter(r=>(S.pArea==='all'||r.area===S.pArea)&&(!q||r.name.includes(q))).sort((a,b)=>a.name.localeCompare(b.name,'ar'));
+ const pl=$('#plist');if(!S.refs.length)pl.replaceChildren(h('div',{class:'empty card'},'ضيف حكام الأول من تبويب "الحكام".'));else pl.replaceChildren(...list.map(r=>{const on=S.pick.has(r.id);const st=stats(r.id);return h('label',{class:'pk'+(on?' on':'')},h('input',{type:'checkbox',checked:on,onchange:e=>{e.target.checked?S.pick.add(r.id):S.pick.delete(r.id);updNew()}}),h('div',{style:'flex:1'},h('b',{},r.name),h('div',{class:'muted',style:'font-size:12px'},(r.area||'—')+' · نزل '+st.acc)))}));
+ $('#pcount').textContent=S.pick.size?`اخترت ${S.pick.size} حكم`:'لسه ماختارتش حد'}
+async function submitNew(){const I=S.I;const d={type:I.type.value.trim(),game_date:I.date.value,game_time:I.time.value,venue:I.venue.value.trim(),note:I.note.value.trim()};
+ if(!S.pick.size)return toast('اختار حكم واحد على الأقل');if(!d.type||!d.game_date||!d.game_time||!d.venue)return toast('كمّل: النوع واليوم والساعة والمكان');
+ const ids=[...S.pick];const x=await S.sb.from('assignments').insert(d).select().single();if(x.error){toast('حصلت مشكلة: '+x.error.message);return}
+ const y=await S.sb.from('slots').insert(ids.map(rid=>({assignment_id:x.data.id,referee_id:rid})));if(y.error){toast('حصلت مشكلة: '+y.error.message);return}
+ toast('اتعمل التعيين ✓');S.pick=new Set();S.tab='list';S.aOnly=false;await sync();drawTabs();mountTab();setTimeout(()=>notifyBox(mA(x.data),ids),300)}
+function notifyBox(a,ids){const rs=ids.map(i=>S.refs.find(r=>r.id===i)).filter(Boolean);modal('ابعت التعيينة للحكام',h('div',{},h('p',{class:'muted'},'دوس واتساب جنب كل حكم (الرسالة جاهزة). الحكم بيدخل ويرد موافق أو رفض.'),...rs.map(r=>h('div',{class:'slot'},h('div',{class:'nm'},r.name),h('a',{class:'btn sm grn',href:wa(r.phone,assignMsg(a,r)),target:'_blank',rel:'noopener'},'واتساب'),r.email?h('a',{class:'btn sm sec',href:'mailto:'+r.email+'?subject='+encodeURIComponent('تعيين جديد — '+a.type)+'&body='+encodeURIComponent(assignMsg(a,r))},'إيميل'):null,h('button',{class:'btn sm gh',onclick:()=>copy(assignMsg(a,r))},'نسخ')))),c=>[h('button',{class:'btn',onclick:c},'تمام')])}
+
+/* ---- admin: assignments list ---- */
+function mountList(){$('#pane').replaceChildren(h('div',{class:'chips'},h('button',{class:'chip',id:'fa',onclick:()=>{S.aOnly=false;updList()}},'الكل'),h('button',{class:'chip',id:'fb',onclick:()=>{S.aOnly=true;updList()}},'فيها رد مستني/مرفوض')),h('div',{id:'alist'}));updList()}
+function updList(){const L=$('#alist');if(!L)return;$('#fa').classList.toggle('on',!S.aOnly);$('#fb').classList.toggle('on',S.aOnly);
+ let as=S.assigns.slice();if(S.aOnly)as=as.filter(a=>S.slots.some(s=>s.assignId===a.id&&s.status!=='accepted'));
+ if(!as.length){L.replaceChildren(h('div',{class:'empty card'},S.assigns.length?'مفيش حاجة هنا.':'لسه معملتش أي تعيينة.'));return}
+ const now=new Date(Date.now()-3*3600e3);const up=as.filter(a=>dtOf(a)>=now).sort((x,y)=>dtOf(x)-dtOf(y)),pa=as.filter(a=>dtOf(a)<now).sort((x,y)=>dtOf(y)-dtOf(x));
+ L.replaceChildren(...(up.length?[h('h3',{},'القادمة'),...up.map(aCard)]:[]),...(pa.length?[h('h3',{},'السابقة'),...pa.map(aCard)]:[]))}
+function aCard(a){const sl=S.slots.filter(s=>s.assignId===a.id);const free=S.refs.filter(r=>!sl.some(s=>s.refId===r.id));
+ const add=h('select',{},h('option',{value:''},'+ إضافة حكم'),free.map(r=>h('option',{value:r.id},r.name)));add.onchange=async()=>{if(!add.value)return;const rid=add.value;if(await db(S.sb.from('slots').insert({assignment_id:a.id,referee_id:rid}),'اتضاف'))notifyBox(a,[rid])};
+ return h('div',{class:'card gm'},h('div',{class:'hd'},h('div',{class:'big',style:'flex:1'},a.type),h('button',{class:'btn sm gh',onclick:()=>editAssign(a)},'تعديل'),h('button',{class:'btn sm red',onclick:()=>confirmBox('هتمسح التعيينة دي وردود الحكام؟',()=>db(S.sb.from('assignments').delete().eq('id',a.id),'اتمسحت'),'مسح')},'مسح')),
+  h('div',{class:'det'},h('span',{},'📅 '+fmtDate(a.date)),h('span',{},'🕐 '+fmtTime(a.time)),h('span',{},'📍 '+a.venue)),a.note?h('div',{class:'muted'},a.note):null,
+  ...sl.map(s=>{const r=slotRef(s);if(!r)return null;const sel=h('select',{},[['pending','مستني الرد'],['accepted','وافق'],['declined','رفض']].map(([v,l])=>h('option',{value:v,selected:s.status===v},l)));sel.onchange=()=>db(S.sb.from('slots').update({status:sel.value,changed_by:'admin',updated_at:iso()}).eq('id',s.id));
+   return h('div',{class:'slot'},h('div',{class:'nm'},r.name,h('span',{class:'muted'},' · '+(r.area||'')),s.note?h('div',{class:'muted',style:'font-size:12px'},'«'+s.note+'»'):null),stTag(s.status),sel,h('a',{class:'btn sm sec',href:wa(r.phone,assignMsg(a,r)),target:'_blank',rel:'noopener',title:'واتساب'},'📲'),h('button',{class:'btn sm red',title:'شيل من التعيينة',onclick:()=>db(S.sb.from('slots').delete().eq('id',s.id),'اتشال')},'✕'))}),
+  free.length?h('div',{class:'slot'},add):null)}
+function editAssign(a){const I={type:h('input',{value:a.type,list:'tpl'}),date:h('input',{type:'date',value:a.date}),time:h('input',{type:'time',value:a.time}),venue:h('input',{value:a.venue}),note:h('input',{value:a.note||''})};const reset=h('input',{type:'checkbox',checked:true,style:'width:18px;height:18px;accent-color:var(--or)'});const fl=(l,i)=>h('div',{class:'fld'},h('label',{},l),i);
+ modal('تعديل التعيينة',h('div',{},h('datalist',{id:'tpl'},['دوري','كأس','ودية','دور مجموعات','نصف نهائي','نهائي'].map(t=>h('option',{value:t}))),fl('النوع',I.type),h('div',{class:'row'},fl('اليوم',I.date),fl('الساعة',I.time)),fl('النادي / الصالة',I.venue),fl('ملاحظة',I.note),h('label',{style:'display:flex;gap:8px;align-items:center;font-size:14px'},reset,'لو غيّرت اليوم/الساعة/المكان: اطلب من الحكام التأكيد من جديد')),c=>[h('button',{class:'btn',onclick:async()=>{const d={type:I.type.value.trim(),game_date:I.date.value,game_time:I.time.value,venue:I.venue.value.trim(),note:I.note.value.trim()};if(!d.type||!d.game_date||!d.game_time||!d.venue)return toast('كمّل البيانات');const changed=d.game_date!==a.date||d.game_time!==a.time||d.venue!==a.venue;if(changed)d.edited_at=iso();
+  const ops=[S.sb.from('assignments').update(d).eq('id',a.id)];if(changed&&reset.checked)ops.push(S.sb.from('slots').update({status:'pending',changed_by:'admin',updated_at:iso()}).eq('assignment_id',a.id).neq('status','pending'));
+  if(await db(ops,'اتعدّلت ✓'))c()}},'حفظ'),h('button',{class:'btn gh',onclick:c},'إلغاء')])}
+
+/* ---- boot ---- */
+async function boot(){
+ if(!CFG.url||!CFG.anon||CFG.url.includes('PROJECT')){$('#app').replaceChildren(h('div',{class:'card empty'},h('h2',{},'لسه الإعداد ناقص'),'افتح ملف config.js وحط رابط Supabase والمفتاح (انظر README).'));return}
+ if(!window.supabase){$('#app').replaceChildren(h('div',{class:'card empty'},'مقدرتش أحمّل مكتبة Supabase — اتأكد من النت.'));return}
+ S.sb=window.supabase.createClient(CFG.url,CFG.anon);
+ await enter();
+}
+boot();
+})();
