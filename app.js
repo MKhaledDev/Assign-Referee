@@ -6,31 +6,39 @@ const AREAS=['أكتوبر','المهندسين'];
 const $=(s,r=document)=>r.querySelector(s);
 function h(tag,at,...kids){const e=document.createElement(tag);for(const[k,v]of Object.entries(at||{})){if(v==null||v===false)continue;if(k==='class')e.className=v;else if(k==='value'||k==='checked'||k==='disabled'||k==='selected')e[k]=v;else if(k.startsWith('on'))e.addEventListener(k.slice(2),v);else e.setAttribute(k,v===true?'':v)}for(const c of kids.flat(9)){if(c==null||c===false)continue;e.append(c.nodeType?c:document.createTextNode(String(c)))}return e}
 function toast(m){const t=h('div',{class:'toast'},m);document.body.append(t);setTimeout(()=>t.remove(),3200)}
-function modal(title,body,acts){const ov=h('div',{class:'ov'});const close=()=>ov.remove();ov.addEventListener('mousedown',e=>{if(e.target===ov)close()});ov.append(h('div',{class:'md'},h('h2',{},title),body,acts?h('div',{class:'mact'},acts(close)):null));$('#layer').append(ov);return close}
+function modal(title,body,acts){const ov=h('div',{class:'ov'});const close=()=>{ov.remove();if(!$('#layer').children.length)document.body.classList.remove('lock')};ov.addEventListener('mousedown',e=>{if(e.target===ov)close()});ov.append(h('div',{class:'md'},h('h2',{},title),body,acts?h('div',{class:'mact'},acts(close)):null));document.body.classList.add('lock');$('#layer').append(ov);return close}
 function confirmBox(msg,onYes,label='تأكيد'){modal('متأكد؟',h('p',{},msg),c=>[h('button',{class:'btn red',onclick:()=>{c();onYes()}},label),h('button',{class:'btn gh',onclick:c},'إلغاء')])}
 const fmtDate=d=>{try{return new Date(d+'T12:00:00').toLocaleDateString('ar-EG',{weekday:'long',day:'numeric',month:'long'})}catch{return d||''}};
 const fmtTime=t=>{if(!t)return'';const[a,b]=t.split(':').map(Number);return new Date(2000,0,1,a,b).toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit',hour12:true})};
 const dtOf=a=>new Date((a.date||'2000-01-01')+'T'+(a.time||'00:00'));
 const url=()=>location.origin+location.pathname;
+const pad2=n=>String(n).padStart(2,'0');
+const toLocalInput=iso=>{if(!iso)return'';const d=new Date(iso);return `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}T${pad2(d.getHours())}:${pad2(d.getMinutes())}`};
+const fromLocalInput=v=>v?new Date(v).toISOString():null;
+const fmtDT=iso=>iso?new Date(iso).toLocaleString('ar-EG',{weekday:'long',day:'numeric',month:'long',hour:'numeric',minute:'2-digit',hour12:true}):'';
+const isLocked=a=>!!a.deadline&&new Date(a.deadline)<new Date();
 const areasList=()=>[...new Set([...AREAS,...S.refs.map(r=>r.area).filter(Boolean)])];
 function stats(rid){const m=S.slots.filter(s=>s.refId===rid);return{total:m.length,acc:m.filter(s=>s.status==='accepted').length,pen:m.filter(s=>s.status==='pending').length,dec:m.filter(s=>s.status==='declined').length}}
 const wa=(phone,msg)=>{let p=(phone||'').replace(/\D/g,'');if(p.startsWith('00'))p=p.slice(2);else if(p.startsWith('0'))p='2'+p;return'https://wa.me/'+p+'?text='+encodeURIComponent(msg)};
 const inviteMsg=r=>`أهلاً ${r.name} 👋\nاتسجّلت في Assign Refers (تحكيم سلة الجيزة).\nالرابط: ${url()}\nللتسجيل أول مرة اختار "أول مرة؟ سجّل" واكتب:\n• إيميلك\n• كود الحكم: ${r.code}\n• وباسورد من اختيارك (٦ حروف على الأقل).\nالكود بيشتغل مرة واحدة بس، فما تبعتوش لحد.`;
-const assignMsg=(a,r)=>`أهلاً ${r.name} 🏀\nاتعيّنت في ماتش:\n• النوع: ${a.type}\n• اليوم: ${fmtDate(a.date)}\n• المكان: ${a.venue}\n• الساعة: ${fmtTime(a.time)}\nادخل على ${url()} وأكّد: موافق ولا رفض.`;
+const assignMsg=(a,r)=>`أهلاً ${r.name} 🏀\nاتعيّنت في ماتش:\n• النوع: ${a.type}\n• اليوم: ${fmtDate(a.date)}\n• المكان: ${a.venue}\n• الساعة: ${fmtTime(a.time)}\n${a.deadline?`• آخر ميعاد للرد: ${fmtDT(a.deadline)} (بعده بيتسجّل رفض تلقائي)\n`:''}ادخل على ${url()} وأكّد: موافق ولا رفض.`;
 async function copy(t){try{await navigator.clipboard.writeText(t);toast('اتنسخ ✓')}catch{toast('انسخ الرسالة يدوي من المربع')}}
 const slotRef=s=>S.refs.find(r=>r.id===s.refId);
 const iso=()=>new Date().toISOString();
 
 /* ---- mapping DB rows ---- */
 const mRef=r=>({id:r.id,name:r.name,area:r.area||'',phone:r.phone||'',email:r.email||'',code:r.code,userId:r.user_id});
-const mA=a=>({id:a.id,type:a.type,date:a.game_date,time:(a.game_time||'').slice(0,5),venue:a.venue,note:a.note||'',editedAt:a.edited_at});
+const mA=a=>({id:a.id,type:a.type,date:a.game_date,time:(a.game_time||'').slice(0,5),venue:a.venue,note:a.note||'',editedAt:a.edited_at,deadline:a.response_deadline||null});
 const mS=s=>({id:s.id,assignId:s.assignment_id,refId:s.referee_id,status:s.status,note:s.note||'',by:s.changed_by||''});
 
 /* ---- data ---- */
-async function load(){const[r,a,s]=await Promise.all([S.sb.from('referees').select('*'),S.sb.from('assignments').select('*'),S.sb.from('slots').select('*')]);
+async function load(){try{await S.sb.rpc('expire_slots')}catch{}const[r,a,s]=await Promise.all([S.sb.from('referees').select('*'),S.sb.from('assignments').select('*'),S.sb.from('slots').select('*')]);
  if(r.error||a.error||s.error){console.warn(r.error,a.error,s.error);toast('مشكلة في تحميل البيانات');return false}
  S.refs=r.data.map(mRef);S.assigns=a.data.map(mA);S.slots=s.data.map(mS);return true}
-async function sync(){if(await load())refresh()}
+let sig='',lastSync=0;
+const stamp=()=>JSON.stringify([S.refs,S.assigns,S.slots]);
+async function sync(force){if(await load()){lastSync=Date.now();const n=stamp();if(force||n!==sig){sig=n;refresh()}}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(S.admin||S.me)&&Date.now()-lastSync>15000)sync()});
 async function db(q,ok){const list=[].concat(q);const res=await Promise.all(list);const bad=res.find(x=>x.error);if(bad){console.warn(bad.error);toast('حصلت مشكلة: '+(bad.error.message||'جرّب تاني'));return null}if(ok)toast(ok);await sync();return res}
 let tm;const reload=()=>{clearTimeout(tm);tm=setTimeout(sync,400)};
 let live=false;function goLive(){if(live)return;live=true;try{S.sb.channel('ar').on('postgres_changes',{event:'*',schema:'public'},reload).subscribe()}catch{}setInterval(()=>{if(!document.hidden&&(S.admin||S.me))sync()},60000)}
@@ -43,7 +51,7 @@ function route(){if(S.admin)return mountAdmin();if(S.me)return drawReferee();$('
 function refresh(){if(S.admin)updAdmin();else if(S.me)drawReferee();drawHdr()}
 async function enter(){const{data:{session}}=await S.sb.auth.getSession();if(!session){drawHdr();mountLogin();return}
  const a=await S.sb.rpc('am_i_admin');S.admin=!!a.data;if(!await load()){return}
- S.me=S.admin?null:(S.refs[0]?.id||null);drawHdr();route();goLive()}
+ S.me=S.admin?null:(S.refs[0]?.id||null);sig=stamp();lastSync=Date.now();drawHdr();route();goLive()}
 
 /* ---- login / register ---- */
 function mountLogin(mode='login'){const reg=mode==='reg';const em=h('input',{type:'email',placeholder:'الإيميل',autocomplete:'email',dir:'ltr'});const pw=h('input',{type:'password',placeholder:reg?'اختار باسورد (٦ حروف على الأقل)':'الباسورد',autocomplete:reg?'new-password':'current-password'});const cd=h('input',{placeholder:'كود الحكم',autocomplete:'off',style:'text-align:center;letter-spacing:3px;font-weight:800;text-transform:uppercase'});const err=h('div',{class:'err'});
@@ -62,14 +70,14 @@ function mountLogin(mode='login'){const reg=mode==='reg';const em=h('input',{typ
 /* ---- referee view ---- */
 const stTag=s=>h('span',{class:'tag '+(s==='accepted'?'ok':s==='declined'?'no':'wt')},s==='accepted'?'وافق ✓':s==='declined'?'رفض ✕':'مستني الرد');
 function drawReferee(){const a=$('#app');const r=S.refs.find(r=>r.id===S.me);if(!r)return;const my=S.slots.filter(s=>s.refId===r.id).map(s=>({s,a:S.assigns.find(x=>x.id===s.assignId)})).filter(x=>x.a);const st=stats(r.id);
- const card=({s,a})=>{const past=dtOf(a)<new Date(Date.now()-3*3600e3);return h('div',{class:'card gm'},h('div',{class:'hd'},h('div',{class:'big'},a.type),h('div',{style:'flex:1'}),stTag(s.status),a.editedAt&&s.status==='pending'?h('span',{class:'tag'},'اتعدّلت'):null),h('div',{class:'det'},h('span',{},'📅 '+fmtDate(a.date)),h('span',{},'🕐 '+fmtTime(a.time)),h('span',{},'📍 '+a.venue)),a.note?h('div',{class:'muted'},a.note):null,s.by==='admin'&&s.status!=='pending'?h('div',{class:'muted'},'(الرد ده اتعدّل من المسؤول)'):null,s.note?h('div',{class:'muted'},'ملاحظتك: '+s.note):null,
-  past?h('div',{class:'muted'},'الماتش ده خلص.'):h('div',{class:'acts',style:'margin-top:8px'},s.status!=='accepted'?h('button',{class:'btn grn',onclick:()=>respond(s,'accepted')},'موافق ✓'):null,s.status!=='declined'?h('button',{class:'btn red',onclick:()=>decline(s)},'مش هقدر ✕'):null))};
+ const card=({s,a})=>{const past=dtOf(a)<new Date(Date.now()-3*3600e3);return h('div',{class:'card gm'},h('div',{class:'hd'},h('div',{class:'big'},a.type),h('div',{style:'flex:1'}),stTag(s.status),a.editedAt&&s.status==='pending'?h('span',{class:'tag'},'اتعدّلت'):null),h('div',{class:'det'},h('span',{},'📅 '+fmtDate(a.date)),h('span',{},'🕐 '+fmtTime(a.time)),h('span',{},'📍 '+a.venue)),a.note?h('div',{class:'muted'},a.note):null,a.deadline?h('div',{class:'muted'},'⏳ '+(isLocked(a)?'انتهت مهلة الرد: ':'آخر ميعاد للرد: ')+fmtDT(a.deadline)):null,s.by==='auto'?h('div',{class:'muted'},'اتسجّل رفض تلقائي لانتهاء المهلة.'):null,s.by==='admin'&&s.status!=='pending'?h('div',{class:'muted'},'(الرد ده اتعدّل من المسؤول)'):null,s.note&&s.by!=='auto'?h('div',{class:'muted'},'ملاحظتك: '+s.note):null,
+  past||isLocked(a)?h('div',{class:'muted'},past?'الماتش ده خلص.':'انتهت مهلة الرد — أي تعديل من المسؤول بس.'):h('div',{class:'acts',style:'margin-top:8px'},s.status!=='accepted'?h('button',{class:'btn grn',onclick:()=>respond(s,'accepted')},'موافق ✓'):null,s.status!=='declined'?h('button',{class:'btn red',onclick:()=>decline(s)},'مش هقدر ✕'):null))};
  const sorted=f=>my.filter(f).sort((x,y)=>dtOf(x.a)-dtOf(y.a));const sec=(t,l)=>l.length?[h('h3',{},t),...l.map(card)]:[];
  a.replaceChildren(h('div',{class:'card'},h('div',{class:'person'},h('div',{class:'av'},r.name[0]),h('div',{class:'pi'},h('b',{style:'font-size:18px'},r.name),h('span',{class:'muted'},'منطقة '+(r.area||'—'))))),
   h('div',{class:'stats'},h('div',{},h('div',{class:'big-n'},st.acc),h('span',{},'ماتشات مؤكدة')),h('div',{},h('div',{class:'big-n'},st.pen),h('span',{},'مستنية ردك')),h('div',{},h('div',{class:'big-n'},st.dec),h('span',{},'رفضتها'))),
   ...(my.length?[...sec('محتاجة ردك',sorted(x=>x.s.status==='pending')),...sec('مؤكدة',sorted(x=>x.s.status==='accepted')),...sec('مرفوضة',sorted(x=>x.s.status==='declined'))]:[h('div',{class:'empty card'},'لسه مفيش تعيينات ليك. أول ما المسؤول يعيّنك هتظهر هنا.')]),
   h('p',{class:'muted',style:'text-align:center;margin-top:18px'},'تفاصيل الماتش (اليوم/المكان/الساعة) بيعدّلها المسؤول بس.'))}
-const respond=async(s,status,note='')=>{const r=await S.sb.rpc('respond',{p_slot:s.id,p_status:status,p_note:note});if(r.error){toast('مقدرتش أسجّل الرد — جرّب تاني');return}toast(status==='accepted'?'تم التأكيد ✓':'تم تسجيل الرفض');sync()};
+const respond=async(s,status,note='')=>{const prev={status:s.status,note:s.note,by:s.by};s.status=status;s.note=note;s.by='ref';drawReferee();const r=await S.sb.rpc('respond',{p_slot:s.id,p_status:status,p_note:note});if(r.error){Object.assign(s,prev);drawReferee();toast(/deadline/.test(r.error.message||'')?'انتهت مهلة الرد — التعديل من المسؤول بس':'مقدرتش أسجّل الرد — جرّب تاني');sync();return}toast(status==='accepted'?'تم التأكيد ✓':'تم تسجيل الرفض');sync()};
 function decline(s){const n=h('textarea',{rows:2,placeholder:'السبب (اختياري)'});modal('مش هتقدر تنزل الماتش؟',h('div',{class:'fld'},n),c=>[h('button',{class:'btn red',onclick:()=>{c();respond(s,'declined',n.value.trim())}},'تأكيد الرفض'),h('button',{class:'btn gh',onclick:c},'رجوع')])}
 
 /* ---- admin shell ---- */
@@ -116,18 +124,20 @@ function importXlsx(){const fi=h('input',{type:'file',accept:'.xlsx,.xls,.csv'})
  closeM=modal('استيراد الحكام من Excel',h('div',{},h('p',{class:'muted'},'الشيت الأول بس. الأعمدة (العناوين في أول صف): الاسم، المنطقة، الموبايل، والإيميل (اختياري). لو مفيش عنوان للاسم بياخد أول عمود. الأسماء الموجودة بتتجاهل.'),h('div',{class:'fld'},fi),out),c=>[h('button',{class:'btn gh',onclick:c},'قفل')])}
 
 /* ---- admin: new assignment ---- */
-function mountNew(){const p=$('#pane');const I={type:h('input',{list:'tpl',placeholder:'دوري / كأس / ودية…'}),date:h('input',{type:'date'}),time:h('input',{type:'time'}),venue:h('input',{placeholder:'اسم النادي أو الصالة'}),note:h('input',{placeholder:'ملاحظة (اختياري)'})};S.I=I;
+function mountNew(){const p=$('#pane');const I={type:h('input',{list:'tpl',placeholder:'دوري / كأس / ودية…'}),date:h('input',{type:'date'}),time:h('input',{type:'time'}),venue:h('input',{placeholder:'اسم النادي أو الصالة'}),note:h('input',{placeholder:'ملاحظة (اختياري)'}),deadline:h('input',{type:'datetime-local'})};S.I=I;
+ const quick=hrs=>{if(!I.date.value||!I.time.value){toast('اختار اليوم والساعة الأول');return}I.deadline.value=toLocalInput(new Date(new Date(I.date.value+'T'+I.time.value).getTime()-hrs*3600e3).toISOString())};
  const fl=(l,i)=>h('div',{class:'fld'},h('label',{},l),i);const q=h('input',{placeholder:'ابحث عن حكم…',value:S.pQ,oninput:e=>{S.pQ=e.target.value;updNew()}});
  p.replaceChildren(h('div',{class:'gcols'},
   h('div',{},h('h2',{},'١. اختار الحكام'),h('p',{class:'muted'},'علّم على اللي هيتعيّنوا.'),q,h('div',{class:'chips',id:'pchips'}),h('div',{id:'plist'})),
-  h('div',{},h('h2',{},'٢. تفاصيل التعيينة'),h('datalist',{id:'tpl'},['دوري','كأس','ودية','دور مجموعات','نصف نهائي','نهائي'].map(t=>h('option',{value:t}))),fl('نوع التعيينة',I.type),h('div',{class:'row'},fl('اليوم',I.date),fl('الساعة',I.time)),fl('النادي / الصالة',I.venue),fl('ملاحظة',I.note),h('div',{class:'muted',id:'dprev'}))),
+  h('div',{},h('h2',{},'٢. تفاصيل التعيينة'),h('datalist',{id:'tpl'},['دوري','كأس','ودية','دور مجموعات','نصف نهائي','نهائي'].map(t=>h('option',{value:t}))),fl('نوع التعيينة',I.type),h('div',{class:'row'},fl('اليوم',I.date),fl('الساعة',I.time)),fl('النادي / الصالة',I.venue),fl('ملاحظة',I.note),fl('آخر ميعاد للرد (اختياري)',I.deadline),h('div',{class:'chips',style:'margin-top:-4px'},h('button',{class:'chip',onclick:()=>quick(24)},'قبل الماتش بـ ٢٤ ساعة'),h('button',{class:'chip',onclick:()=>quick(48)},'قبل بـ ٤٨ ساعة'),h('button',{class:'chip',onclick:()=>{I.deadline.value=''}},'مسح')),h('p',{class:'muted'},'بعد الميعاد ده، اللي ماردّش بيتسجّل رفض تلقائي، ومحدش يقدر يغيّر رده غيرك.'),h('div',{class:'muted',id:'dprev'}))),
   h('div',{class:'bar'},h('div',{id:'pcount',style:'flex:1;font-weight:700'}),h('button',{class:'btn',onclick:submitNew},'تعيين وإرسال')));
  I.date.addEventListener('input',()=>{$('#dprev').textContent=I.date.value?fmtDate(I.date.value):''});updNew()}
 function updNew(){const pc=$('#pchips');if(!pc)return;pc.replaceChildren(...['all',...areasList()].map(a=>h('button',{class:'chip'+(S.pArea===a?' on':''),onclick:()=>{S.pArea=a;updNew()}},a==='all'?'الكل':a)));
  S.pick.forEach(id=>{if(!S.refs.some(r=>r.id===id))S.pick.delete(id)});const q=S.pQ.trim();const list=S.refs.filter(r=>(S.pArea==='all'||r.area===S.pArea)&&(!q||r.name.includes(q))).sort((a,b)=>a.name.localeCompare(b.name,'ar'));
  const pl=$('#plist');if(!S.refs.length)pl.replaceChildren(h('div',{class:'empty card'},'ضيف حكام الأول من تبويب "الحكام".'));else pl.replaceChildren(...list.map(r=>{const on=S.pick.has(r.id);const st=stats(r.id);return h('label',{class:'pk'+(on?' on':'')},h('input',{type:'checkbox',checked:on,onchange:e=>{e.target.checked?S.pick.add(r.id):S.pick.delete(r.id);updNew()}}),h('div',{style:'flex:1'},h('b',{},r.name),h('div',{class:'muted',style:'font-size:12px'},(r.area||'—')+' · نزل '+st.acc)))}));
  $('#pcount').textContent=S.pick.size?`اخترت ${S.pick.size} حكم`:'لسه ماختارتش حد'}
-async function submitNew(){const I=S.I;const d={type:I.type.value.trim(),game_date:I.date.value,game_time:I.time.value,venue:I.venue.value.trim(),note:I.note.value.trim()};
+async function submitNew(){const I=S.I;const d={type:I.type.value.trim(),game_date:I.date.value,game_time:I.time.value,venue:I.venue.value.trim(),note:I.note.value.trim(),response_deadline:fromLocalInput(I.deadline.value)};
+ if(d.response_deadline&&new Date(d.response_deadline)<new Date())return toast('ميعاد الرد فات خلاص — اختار ميعاد جاي');if(d.response_deadline&&new Date(d.response_deadline)>new Date(d.game_date+'T'+d.game_time))return toast('ميعاد الرد لازم يكون قبل الماتش');
  if(!S.pick.size)return toast('اختار حكم واحد على الأقل');if(!d.type||!d.game_date||!d.game_time||!d.venue)return toast('كمّل: النوع واليوم والساعة والمكان');
  const ids=[...S.pick];const x=await S.sb.from('assignments').insert(d).select().single();if(x.error){toast('حصلت مشكلة: '+x.error.message);return}
  const y=await S.sb.from('slots').insert(ids.map(rid=>({assignment_id:x.data.id,referee_id:rid})));if(y.error){toast('حصلت مشكلة: '+y.error.message);return}
@@ -147,14 +157,14 @@ function aCard(a){const sl=S.slots.filter(s=>s.assignId===a.id&&slotRef(s));cons
  const T=[['accepted','وافقوا'],['declined','رفضوا'],['pending','لسه ماردوش']];
  const add=h('select',{},h('option',{value:''},'+ إضافة حكم'),free.map(r=>h('option',{value:r.id},r.name)));add.onchange=async()=>{if(!add.value)return;const rid=add.value;if(await db(S.sb.from('slots').insert({assignment_id:a.id,referee_id:rid}),'اتضاف'))notifyBox(a,[rid])};
  const rows=sl.filter(s=>s.status===tab).sort((x,y)=>slotRef(x).name.localeCompare(slotRef(y).name,'ar')).map(s=>{const r=slotRef(s);const sel=h('select',{},[['pending','لسه'],['accepted','وافق'],['declined','رفض']].map(([v,l])=>h('option',{value:v,selected:s.status===v},l)));sel.onchange=()=>db(S.sb.from('slots').update({status:sel.value,changed_by:'admin',updated_at:iso()}).eq('id',s.id));
-   return h('div',{class:'slot'},h('div',{class:'nm'},r.name,h('span',{class:'muted'},' · '+(r.area||'')),s.note?h('div',{class:'muted',style:'font-size:12px'},'«'+s.note+'»'):null,s.by==='admin'&&s.status!=='pending'?h('div',{class:'muted',style:'font-size:12px'},'(اتعدّل من المسؤول)'):null),sel,h('a',{class:'btn sm sec',href:wa(r.phone,assignMsg(a,r)),target:'_blank',rel:'noopener',title:'واتساب'},'📲'),h('button',{class:'btn sm red',title:'شيل من التعيينة',onclick:()=>db(S.sb.from('slots').delete().eq('id',s.id),'اتشال')},'✕'))});
+   return h('div',{class:'slot'},h('div',{class:'nm'},r.name,h('span',{class:'muted'},' · '+(r.area||'')),s.note?h('div',{class:'muted',style:'font-size:12px'},'«'+s.note+'»'):null,s.by==='admin'&&s.status!=='pending'?h('div',{class:'muted',style:'font-size:12px'},'(اتعدّل من المسؤول)'):null,s.by==='auto'?h('div',{class:'muted',style:'font-size:12px'},'(رفض تلقائي — انتهت المهلة)'):null),sel,h('a',{class:'btn sm sec',href:wa(r.phone,assignMsg(a,r)),target:'_blank',rel:'noopener',title:'واتساب'},'📲'),h('button',{class:'btn sm red',title:'شيل من التعيينة',onclick:()=>db(S.sb.from('slots').delete().eq('id',s.id),'اتشال')},'✕'))});
  return h('div',{class:'card gm'},h('div',{class:'hd'},h('div',{style:'flex:1'},h('div',{class:'big'},a.type),h('div',{class:'muted'},fmtDate(a.date))),h('button',{class:'btn sm gh',onclick:()=>editAssign(a)},'تعديل'),h('button',{class:'btn sm red',onclick:()=>confirmBox('هتمسح التعيينة دي وردود الحكام؟',()=>db(S.sb.from('assignments').delete().eq('id',a.id),'اتمسحت'),'مسح')},'مسح')),
-  h('div',{class:'det'},h('span',{},'🕐 '+fmtTime(a.time)),h('span',{},'📍 '+a.venue),h('span',{},'👥 '+sl.length+' حكم')),a.note?h('div',{class:'muted'},a.note):null,
+  h('div',{class:'det'},h('span',{},'🕐 '+fmtTime(a.time)),h('span',{},'📍 '+a.venue),h('span',{},'👥 '+sl.length+' حكم'),a.deadline?h('span',{},'⏳ آخر رد: '+fmtDT(a.deadline)+(isLocked(a)?' (انتهت)':'')):null),a.note?h('div',{class:'muted'},a.note):null,
   h('div',{class:'cnts'},T.map(([k,l])=>h('button',{class:'cnt '+k+(tab===k?' on':''),onclick:()=>{S.cardTab[a.id]=k;updList()}},h('b',{},cnt[k]),h('span',{},l)))),
   rows.length?rows:h('div',{class:'muted',style:'padding:8px 0'},sl.length?'مفيش حد في القسم ده.':'لسه ماضفتش حكام للتعيينة دي.'),
   free.length?h('div',{class:'slot'},add):null)}
-function editAssign(a){const I={type:h('input',{value:a.type,list:'tpl'}),date:h('input',{type:'date',value:a.date}),time:h('input',{type:'time',value:a.time}),venue:h('input',{value:a.venue}),note:h('input',{value:a.note||''})};const reset=h('input',{type:'checkbox',checked:true,style:'width:18px;height:18px;accent-color:var(--or)'});const fl=(l,i)=>h('div',{class:'fld'},h('label',{},l),i);
- modal('تعديل التعيينة',h('div',{},h('datalist',{id:'tpl'},['دوري','كأس','ودية','دور مجموعات','نصف نهائي','نهائي'].map(t=>h('option',{value:t}))),fl('النوع',I.type),h('div',{class:'row'},fl('اليوم',I.date),fl('الساعة',I.time)),fl('النادي / الصالة',I.venue),fl('ملاحظة',I.note),h('label',{style:'display:flex;gap:8px;align-items:center;font-size:14px'},reset,'لو غيّرت اليوم/الساعة/المكان: اطلب من الحكام التأكيد من جديد')),c=>[h('button',{class:'btn',onclick:async()=>{const d={type:I.type.value.trim(),game_date:I.date.value,game_time:I.time.value,venue:I.venue.value.trim(),note:I.note.value.trim()};if(!d.type||!d.game_date||!d.game_time||!d.venue)return toast('كمّل البيانات');const changed=d.game_date!==a.date||d.game_time!==a.time||d.venue!==a.venue;if(changed)d.edited_at=iso();
+function editAssign(a){const I={type:h('input',{value:a.type,list:'tpl'}),date:h('input',{type:'date',value:a.date}),time:h('input',{type:'time',value:a.time}),venue:h('input',{value:a.venue}),note:h('input',{value:a.note||''}),deadline:h('input',{type:'datetime-local',value:toLocalInput(a.deadline)})};const reset=h('input',{type:'checkbox',checked:true,style:'width:18px;height:18px;accent-color:var(--or)'});const fl=(l,i)=>h('div',{class:'fld'},h('label',{},l),i);
+ modal('تعديل التعيينة',h('div',{},h('datalist',{id:'tpl'},['دوري','كأس','ودية','دور مجموعات','نصف نهائي','نهائي'].map(t=>h('option',{value:t}))),fl('النوع',I.type),h('div',{class:'row'},fl('اليوم',I.date),fl('الساعة',I.time)),fl('النادي / الصالة',I.venue),fl('ملاحظة',I.note),fl('آخر ميعاد للرد (اختياري)',I.deadline),h('p',{class:'muted'},'لو رجّعت حد "لسه" بعد انتهاء الميعاد هيتسجّل رفض تلقائي تاني — حدّث الميعاد الأول.'),h('label',{style:'display:flex;gap:8px;align-items:center;font-size:14px'},reset,'لو غيّرت اليوم/الساعة/المكان: اطلب من الحكام التأكيد من جديد')),c=>[h('button',{class:'btn',onclick:async()=>{const d={type:I.type.value.trim(),game_date:I.date.value,game_time:I.time.value,venue:I.venue.value.trim(),note:I.note.value.trim(),response_deadline:fromLocalInput(I.deadline.value)};if(!d.type||!d.game_date||!d.game_time||!d.venue)return toast('كمّل البيانات');const changed=d.game_date!==a.date||d.game_time!==a.time||d.venue!==a.venue;if(changed)d.edited_at=iso();
   const ops=[S.sb.from('assignments').update(d).eq('id',a.id)];if(changed&&reset.checked)ops.push(S.sb.from('slots').update({status:'pending',changed_by:'admin',updated_at:iso()}).eq('assignment_id',a.id).neq('status','pending'));
   if(await db(ops,'اتعدّلت ✓'))c()}},'حفظ'),h('button',{class:'btn gh',onclick:c},'إلغاء')])}
 
