@@ -1,7 +1,7 @@
 (()=>{
 "use strict";
 const CFG=window.CFG||{};
-const S={sb:null,admin:false,refs:[],assigns:[],slots:[],me:null,tab:'refs',aFilter:'all',rQ:'',pick:new Set(),pArea:'all',pQ:'',I:null,cardTab:{},lQ:'',open:{},arQ:'',arM:null,statOpen:false,rtab:'up',rOpen:{},tpls:[],tplOk:true,teams:{},autoDl:null};
+const S={sb:null,admin:false,refs:[],assigns:[],slots:[],me:null,tab:'refs',aFilter:'all',rQ:'',pick:new Set(),pArea:'all',pQ:'',I:null,cardTab:{},lQ:'',open:{},arQ:'',arM:null,statOpen:false,rtab:'up',rOpen:{},tpls:[],tplOk:true,teams:{},autoDl:null,push:''};
 const AREAS=['أكتوبر','المهندسين'];
 const $=(s,r=document)=>r.querySelector(s);
 function h(tag,at,...kids){const e=document.createElement(tag);for(const[k,v]of Object.entries(at||{})){if(v==null||v===false)continue;if(k==='class')e.className=v;else if(k==='value'||k==='checked'||k==='disabled'||k==='selected')e[k]=v;else if(k.startsWith('on'))e.addEventListener(k.slice(2),v);else e.setAttribute(k,v===true?'':v)}for(const c of kids.flat(9)){if(c==null||c===false)continue;e.append(c.nodeType?c:document.createTextNode(String(c)))}return e}
@@ -25,7 +25,7 @@ const assignMsg=(a,r)=>`أهلاً ${r.name} 🏀\nاتعيّنت في ماتش:
 async function copy(t){try{await navigator.clipboard.writeText(t);toast('اتنسخ ✓')}catch{toast('انسخ الرسالة يدوي من المربع')}}
 const slotRef=s=>S.refs.find(r=>r.id===s.refId);
 const iso=()=>new Date().toISOString();
-const ICO={users:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',add:'<path d="M12 5v14M5 12h14"/>',list:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',cal:'<rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/>',clock:'<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',pin:'<path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/>',alarm:'<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M5 3 2 6M22 6l-3-3"/>',upl:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/>',send:'<path d="m22 2-7 20-4-9-9-4zM22 2 11 13"/>',out:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',chev:'<path d="m6 9 6 6 6-6"/>',chk:'<path d="M20 6 9 17l-5-5"/>',x:'<path d="M18 6 6 18M6 6l12 12"/>',alert:'<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0zM12 9v4M12 17h.01"/>',arch:'<rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4"/>',tpl:'<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 9h18M9 21V9"/>',dl:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>',wa:'<path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 8.5 8.5 0 0 1-3.8-.9L3 21l1.9-5.1A8.4 8.4 0 1 1 21 11.5z"/>'};
+const ICO={users:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',add:'<path d="M12 5v14M5 12h14"/>',list:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',cal:'<rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/>',clock:'<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',pin:'<path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/>',alarm:'<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M5 3 2 6M22 6l-3-3"/>',upl:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/>',send:'<path d="m22 2-7 20-4-9-9-4zM22 2 11 13"/>',out:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',chev:'<path d="m6 9 6 6 6-6"/>',bell:'<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"/>',belloff:'<path d="M13.7 21a2 2 0 0 1-3.4 0M18.6 13a17 17 0 0 1-.6-5 6 6 0 0 0-9.3-5M6.3 6.3A6 6 0 0 0 6 8c0 7-3 9-3 9h14M2 2l20 20"/>',chk:'<path d="M20 6 9 17l-5-5"/>',x:'<path d="M18 6 6 18M6 6l12 12"/>',alert:'<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0zM12 9v4M12 17h.01"/>',arch:'<rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4"/>',tpl:'<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 9h18M9 21V9"/>',dl:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>',wa:'<path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 8.5 8.5 0 0 1-3.8-.9L3 21l1.9-5.1A8.4 8.4 0 1 1 21 11.5z"/>'};
 const todayStr=()=>{const d=new Date();return `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`};
 const dayDiff=ds=>Math.round((new Date(ds+'T12:00:00')-new Date(todayStr()+'T12:00:00'))/864e5);
 const monthKey=a=>a.date.slice(0,7);
@@ -57,13 +57,14 @@ let live=false;function goLive(){if(live)return;live=true;try{S.sb.channel('ar')
 
 /* ---- header / routing ---- */
 function drawHdr(){const x=$('#hdr');x.replaceChildren();const out=h('button',{class:'btn sm hbtn',onclick:logout},ic('out',15),'خروج');
- if(S.admin)x.append(h('span',{class:'pill'},'وضع المسؤول'),' ',out);else if(S.me){const r=S.refs.find(r=>r.id===S.me);x.append(h('span',{class:'pill'},r?r.name:''),' ',out)}}
-async function logout(){await S.sb.auth.signOut();S.admin=false;S.me=null;S.refs=[];S.assigns=[];S.slots=[];S.tpls=[];S.teams={};S.open={};S.rOpen={};drawHdr();mountLogin()}
+ const bell=['on','off','blocked','ios'].includes(S.push)?h('button',{class:'btn sm hbtn bell'+(S.push==='on'?' on':''),title:S.push==='on'?'الإشعارات شغّالة':'فعّل الإشعارات',onclick:S.push==='on'?()=>confirmBox('تقفل الإشعارات على الجهاز ده؟',disablePush,'قفل'):enablePush},ic(S.push==='on'?'bell':'belloff',15),h('span',{class:'btxt'},S.push==='on'?'الإشعارات شغّالة':'فعّل الإشعارات')):new Text('');
+ if(S.admin)x.append(h('span',{class:'pill'},'وضع المسؤول'),' ',bell,' ',out);else if(S.me){const r=S.refs.find(r=>r.id===S.me);x.append(h('span',{class:'pill'},r?r.name:''),' ',bell,' ',out)}}
+async function logout(){try{if(PUSH_OK&&CFG.vapid){const reg=await navigator.serviceWorker.getRegistration();const sub=reg&&await reg.pushManager.getSubscription();if(sub)await S.sb.rpc('drop_push_sub',{p_endpoint:sub.endpoint})}}catch{}S.push='';await S.sb.auth.signOut();S.admin=false;S.me=null;S.refs=[];S.assigns=[];S.slots=[];S.tpls=[];S.teams={};S.open={};S.rOpen={};drawHdr();mountLogin()}
 function route(){if(S.admin)return mountAdmin();if(S.me)return drawReferee();$('#app').replaceChildren(h('div',{class:'empty card'},h('h2',{},'حسابك مش مربوط بحكم'),'تواصل مع المسؤول.',h('div',{style:'margin-top:10px'},h('button',{class:'btn gh',onclick:logout},'خروج'))))}
 function refresh(){if(S.admin)updAdmin();else if(S.me)drawReferee();drawHdr()}
 async function enter(){const{data:{session}}=await S.sb.auth.getSession();if(!session){drawHdr();mountLogin();return}
  const a=await S.sb.rpc('am_i_admin');S.admin=!!a.data;if(!await load()){return}
- S.me=S.admin?null:(S.refs[0]?.id||null);sig=stamp();lastSync=Date.now();drawHdr();route();goLive()}
+ S.me=S.admin?null:(S.refs[0]?.id||null);sig=stamp();lastSync=Date.now();drawHdr();route();goLive();syncPush()}
 
 /* ---- login / register ---- */
 function mountLogin(mode='login'){const reg=mode==='reg';const em=h('input',{type:'email',placeholder:'الإيميل',autocomplete:'email',dir:'ltr'});const pw=h('input',{type:'password',placeholder:reg?'اختار باسورد (٦ حروف على الأقل)':'الباسورد',autocomplete:reg?'new-password':'current-password'});const cd=h('input',{placeholder:'كود الحكم',autocomplete:'off',style:'text-align:center;letter-spacing:3px;font-weight:800;text-transform:uppercase'});const err=h('div',{class:'err'});
@@ -257,6 +258,26 @@ function editAssign(a){const I={type:h('input',{value:a.type,list:'tpl'}),when:h
  modal('تعديل التعيينة',h('div',{},h('datalist',{id:'tpl'},['دوري','كأس','ودية','دور مجموعات','نصف نهائي','نهائي'].map(t=>h('option',{value:t}))),fl('النوع',I.type),fl('موعد الماتش (اليوم والساعة)',I.when),fl('النادي / الصالة',I.venue),fl('ملاحظة',I.note),fl('آخر ميعاد للرد (اختياري)',I.deadline),h('p',{class:'muted'},'لو رجّعت حد "لسه" بعد انتهاء الميعاد هيتسجّل رفض تلقائي تاني — حدّث الميعاد الأول.'),h('label',{style:'display:flex;gap:8px;align-items:center;font-size:14px'},reset,'لو غيّرت اليوم/الساعة/المكان: اطلب من الحكام التأكيد من جديد')),c=>[h('button',{class:'btn',onclick:async()=>{const w=I.when.value;const d={type:I.type.value.trim(),game_date:w.slice(0,10),game_time:w.slice(11,16),venue:I.venue.value.trim(),note:I.note.value.trim(),response_deadline:fromLocalInput(I.deadline.value)};if(!d.type||!w||!d.venue)return toast('كمّل البيانات');const changed=d.game_date!==a.date||d.game_time!==a.time||d.venue!==a.venue;if(changed)d.edited_at=iso();
   const ops=[S.sb.from('assignments').update(d).eq('id',a.id)];if(changed&&reset.checked)ops.push(S.sb.from('slots').update({status:'pending',changed_by:'admin',updated_at:iso()}).eq('assignment_id',a.id).neq('status','pending'));
   if(await db(ops,'اتعدّلت ✓'))c()}},'حفظ'),h('button',{class:'btn gh',onclick:c},'إلغاء')])}
+
+/* ---- push notifications ---- */
+const PUSH_OK='serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const isStandalone=()=>window.matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const b64u=t=>{const r=atob((t+'='.repeat((4-t.length%4)%4)).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from([...r].map(c=>c.charCodeAt(0)))};
+const pushReg=()=>navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready);
+async function pushState(){if(!CFG.vapid)return'none';if(!PUSH_OK)return isIOS&&!isStandalone()?'ios':'unsupported';if(Notification.permission==='denied')return'blocked';if(Notification.permission!=='granted')return'off';
+ try{const reg=await pushReg();return(await reg.pushManager.getSubscription())?'on':'off'}catch{return'off'}}
+async function refreshPush(){S.push=await pushState();drawHdr()}
+async function savePushSub(sub){const j=sub.toJSON();const r=await S.sb.rpc('save_push_sub',{p_endpoint:j.endpoint,p_p256dh:j.keys.p256dh,p_auth:j.keys.auth});if(r.error)throw r.error}
+async function enablePush(){
+ if(S.push==='ios'){modal('الإشعارات على الآيفون',h('div',{},h('p',{},'على iPhone الإشعارات بتشتغل بس لما التطبيق يكون متثبّت على الشاشة الرئيسية:'),h('p',{class:'muted'},'١) دوس زر المشاركة (Share) في Safari.'),h('p',{class:'muted'},'٢) اختار "Add to Home Screen".'),h('p',{class:'muted'},'٣) افتح التطبيق من الأيقونة وفعّل الإشعارات من جوّه.')),c=>[h('button',{class:'btn',onclick:c},'تمام')]);return}
+ if(S.push==='blocked'){toast('الإشعارات متقفلة للموقع — فعّلها من إعدادات المتصفح');return}
+ try{if(await Notification.requestPermission()!=='granted'){await refreshPush();return}
+  const reg=await pushReg();let sub=await reg.pushManager.getSubscription();if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(CFG.vapid)});
+  await savePushSub(sub);toast('الإشعارات اشتغلت ✓')}catch(e){console.warn(e);toast('مقدرتش أفعّل الإشعارات')}
+ await refreshPush()}
+async function disablePush(){try{const reg=await pushReg();const sub=await reg.pushManager.getSubscription();if(sub){await S.sb.rpc('drop_push_sub',{p_endpoint:sub.endpoint});await sub.unsubscribe()}toast('اتقفلت الإشعارات')}catch(e){console.warn(e)}await refreshPush()}
+async function syncPush(){await refreshPush();if(S.push!=='on')return;try{const reg=await pushReg();const sub=await reg.pushManager.getSubscription();if(sub)await savePushSub(sub)}catch(e){console.warn(e)}}
 
 /* ---- boot ---- */
 async function boot(){

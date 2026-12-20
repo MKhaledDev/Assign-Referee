@@ -43,6 +43,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .logo small{display:block;font-size:11.5px;font-weight:600;opacity:.65;letter-spacing:0;margin-top:2px}
 .sp{flex:1}#hdr{display:flex;gap:8px;align-items:center}
 .pill{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.16);backdrop-filter:blur(6px);padding:5px 14px;border-radius:99px;font-size:13px;font-weight:700}
+.btn.hbtn.on{background:rgba(247,127,0,.28);border-color:var(--or2)}
 .btn.hbtn{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.22);color:#fff;box-shadow:none}.btn.hbtn:hover{background:rgba(255,255,255,.2)}
 .wrap{max-width:980px;margin:auto;padding:20px 16px}
 .ic{display:inline-flex;flex:none;vertical-align:middle}.ic svg{display:block}
@@ -145,7 +146,7 @@ body.lock{overflow:hidden}
 #pane>*,#app>.card{animation:fade .25s ease-out}
 @media(max-width:700px){
 .wrap{padding:14px 12px 104px}
-.top-in{flex-wrap:nowrap;gap:8px;padding-inline:14px}.logo{font-size:17px;gap:9px;min-width:0}.pill{font-size:12px;padding:3px 10px;max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.btn.hbtn{min-height:36px;padding:6px 11px;font-size:13px}#hdr{gap:6px}
+.top-in{flex-wrap:nowrap;gap:8px;padding-inline:14px}.logo{font-size:16px;gap:8px;min-width:0;white-space:nowrap}.logo svg{width:32px;height:32px}.logo small{font-size:10px}.pill{font-size:12px;padding:3px 10px;max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.btn.hbtn{min-height:36px;padding:6px 11px;font-size:13px}#hdr{gap:6px}
 .logo.logo svg{width:36px;height:36px}.logo small{font-size:10.5px}
 .btn{min-height:44px;padding:10px 16px}.btn.sm{min-height:40px;padding:8px 13px;font-size:14px}
 .chip{padding:8px 16px;font-size:15px}
@@ -196,7 +197,7 @@ h3.att{color:var(--no)}h3.att .cnt{background:var(--nob);color:var(--no)}
 .sr{display:flex;align-items:center;gap:10px;padding:6px 0}.sn{flex:0 0 42%;font-weight:700;font-size:14px;min-width:0}
 .sbar{flex:1;height:8px;background:var(--line2);border-radius:9px;overflow:hidden}.sbar i{display:block;height:100%;background:linear-gradient(90deg,var(--or),var(--or2));border-radius:9px}
 .sr b{min-width:22px;text-align:center;color:var(--ord)}
-@media(max-width:700px){.sub{white-space:normal}.mp{padding:2px 7px}.cm .ch{padding:13px 14px}.tab{font-size:12px}}
+@media(max-width:700px){.btn.hbtn.bell .btxt{display:none}.btn.hbtn.bell{padding:6px 10px}.sub{white-space:normal}.mp{padding:2px 7px}.cm .ch{padding:13px 14px}.tab{font-size:12px}}
 </style>
 
 <header class="top"><div class="top-in">
@@ -211,7 +212,7 @@ h3.att{color:var(--no)}h3.att .cnt{background:var(--nob);color:var(--no)}
 <div id="layer"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="config.js?v=8"></script>
-<script src="app.js?v=8"></script>
+<script src="config.js?v=9"></script>
+<script src="app.js?v=9"></script>
 </body>
 </html>
