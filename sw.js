@@ -5,7 +5,7 @@ self.addEventListener('push',e=>{
   let d={};
   try{d=e.data?e.data.json():{}}catch{d={title:'Assign Refers',body:e.data?e.data.text():''}}
   e.waitUntil(self.registration.showNotification(d.title||'Assign Refers',{
-    body:d.body||'',icon:'icon-192.png',badge:'icon-192.png',dir:'rtl',lang:'ar',data:{url:d.url||'./'}
+    body:d.body||'',icon:'icon-192.png',badge:'badge.png',dir:'rtl',lang:'ar',data:{url:d.url||'./'}
   }));
 });
 self.addEventListener('notificationclick',e=>{
