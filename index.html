@@ -79,7 +79,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--or);background:var(--
 .chip.on{background:var(--navy);color:#fff;border-color:var(--navy)}
 h2{margin:0 0 4px;font-size:21px;font-weight:800}h3{margin:22px 0 10px;font-size:15px;font-weight:800;display:flex;align-items:center;gap:8px;color:var(--mute)}
 .muted{color:var(--mute);font-size:14px}.dl{display:flex;align-items:center;gap:6px;margin-top:4px}
-.gh3 .cnt{background:var(--soft);color:var(--ord);border-radius:99px;padding:0 11px;font-size:13px;font-weight:800}
+.gh3 .cnt,h3 .cnt{background:var(--soft);color:var(--ord);border-radius:99px;padding:0 11px;font-size:13px;font-weight:800}
 /* ===== people ===== */
 .person{display:flex;align-items:center;gap:13px;flex-wrap:wrap;position:relative;z-index:1}
 .av{width:46px;height:46px;border-radius:15px;background:linear-gradient(135deg,var(--soft),color-mix(in srgb,var(--soft) 60%,var(--or) 40%));color:var(--ord);display:grid;place-items:center;font-weight:800;font-size:19px;flex:none}
@@ -155,12 +155,48 @@ select,input,textarea{font-size:16px}.slot select{font-size:16px;padding:8px 10p
 .tabs{position:fixed;bottom:0;left:0;right:0;top:auto;margin:0;border-radius:22px 22px 0 0;border-width:1px 0 0;padding:7px 10px calc(7px + env(safe-area-inset-bottom));z-index:20;box-shadow:0 -8px 28px rgba(15,27,51,.16);gap:6px}
 .tab{flex-direction:column;gap:3px;font-size:12.5px;padding:8px 4px;line-height:1.2}
 .bdg{position:absolute;top:2px;left:calc(50% + 6px);font-size:11px;min-width:18px;line-height:18px;padding:0 5px}
-.bar{bottom:90px}.toast{bottom:100px}
+.bar{bottom:90px}.toast{bottom:160px}
 .ov{place-items:end center;padding:0}
 .md{width:100%;border-radius:24px 24px 0 0;max-height:90vh;padding:22px 18px calc(20px + env(safe-area-inset-bottom));animation:up .25s cubic-bezier(.2,.9,.3,1)}
 .md::before{content:"";display:block;width:40px;height:4px;border-radius:9px;background:var(--line);margin:-10px auto 14px}
 .login{margin-top:44px}
 }
+
+/* ===== compact cards / archive / templates ===== */
+.card.cm{padding:0;overflow:hidden}
+.cm .ch{display:flex;align-items:center;gap:12px;padding:13px 16px;cursor:pointer;user-select:none}
+@media(hover:hover){.cm .ch:hover{background:var(--line2)}}
+.cm .cd{flex:1;min-width:0}.cm .big{font-size:16.5px;line-height:1.35}
+.sub{font-size:13px;color:var(--mute);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mini{display:flex;gap:5px;flex:none}
+.mp{display:inline-flex;align-items:center;gap:3px;font-size:12.5px;font-weight:800;padding:2px 8px;border-radius:99px}
+.mp.accepted{background:var(--okb);color:var(--ok)}.mp.declined{background:var(--nob);color:var(--no)}.mp.pending{background:var(--waitb);color:var(--wait)}.mp.z{opacity:.3}
+.chev{display:inline-flex;color:var(--mute);transition:transform .2s}.chev.up{transform:rotate(180deg)}
+.cm .cb{padding:2px 16px 14px;border-top:1px solid var(--line2);animation:fade .2s ease-out}
+.cm.open{box-shadow:var(--sh2)}
+h3.att{color:var(--no)}h3.att .cnt{background:var(--nob);color:var(--no)}
+.seg{display:flex;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px;margin:14px 0 4px;gap:4px}
+.seg button{flex:1;border:0;background:none;padding:9px;border-radius:10px;font-weight:800;color:var(--mute);cursor:pointer;display:flex;justify-content:center;gap:8px;align-items:center}
+.seg button.on{background:var(--navy);color:#fff}.seg .n{background:rgba(127,127,127,.2);border-radius:99px;font-size:12px;padding:0 8px}
+.gm.tmc{cursor:pointer}
+.tmrow{display:flex;align-items:center;gap:7px;margin-top:8px;padding:8px 12px;background:var(--bg);border-radius:12px;font-size:13.5px;font-weight:700;color:var(--mute)}
+.tmrow .chev{margin-inline-start:auto}
+.tms{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.tm{font-size:13px;font-weight:700;padding:3px 12px;border-radius:99px;background:var(--okb);color:var(--ok)}
+.tm.pending{background:var(--waitb);color:var(--wait)}.tm.declined{background:var(--nob);color:var(--no);text-decoration:line-through}
+.pi .muted{display:block}
+.tplbar{background:linear-gradient(135deg,var(--soft),var(--card));border-style:dashed}
+.tplbar .tt{display:flex;align-items:center;gap:7px;font-weight:800}.tplbar .chips{margin:8px 0}
+.chip.tp{background:var(--navy);color:#fff;border-color:var(--navy)}
+.chip.add{border-style:dashed;color:var(--ord);display:inline-flex;align-items:center;gap:4px}
+.when{font-weight:800;color:var(--ord);min-height:24px;margin:-2px 0 10px}
+.sbox{padding:0;overflow:hidden}.sbox .ch{display:flex;align-items:center;gap:12px;padding:13px 16px;cursor:pointer}
+.sbox .big{font-weight:800;font-size:16.5px}
+.sbox .cb{padding:4px 16px 14px;border-top:1px solid var(--line2)}
+.sr{display:flex;align-items:center;gap:10px;padding:6px 0}.sn{flex:0 0 42%;font-weight:700;font-size:14px;min-width:0}
+.sbar{flex:1;height:8px;background:var(--line2);border-radius:9px;overflow:hidden}.sbar i{display:block;height:100%;background:linear-gradient(90deg,var(--or),var(--or2));border-radius:9px}
+.sr b{min-width:22px;text-align:center;color:var(--ord)}
+@media(max-width:700px){.sub{white-space:normal}.mp{padding:2px 7px}.cm .ch{padding:13px 14px}.tab{font-size:12px}}
 </style>
 
 <header class="top"><div class="top-in">
@@ -175,7 +211,7 @@ select,input,textarea{font-size:16px}.slot select{font-size:16px;padding:8px 10p
 <div id="layer"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="config.js?v=7"></script>
-<script src="app.js?v=7"></script>
+<script src="config.js?v=8"></script>
+<script src="app.js?v=8"></script>
 </body>
 </html>
