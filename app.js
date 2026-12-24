@@ -40,8 +40,9 @@ const mA=a=>({id:a.id,type:a.type,date:a.game_date,time:(a.game_time||'').slice(
 const mS=s=>({id:s.id,assignId:s.assignment_id,refId:s.referee_id,status:s.status,note:s.note||'',by:s.changed_by||''});
 
 /* ---- data ---- */
+async function fetchAll(table){let out=[],from=0;const step=1000;for(;;){const r=await S.sb.from(table).select('*').order('id').range(from,from+step-1);if(r.error)return r;out=out.concat(r.data);if(r.data.length<step)return{data:out,error:null};from+=step}}
 async function load(){try{await S.sb.rpc('expire_slots')}catch{}
- const[r,a,s2,t,tm]=await Promise.all([S.sb.from('referees').select('*'),S.sb.from('assignments').select('*'),S.sb.from('slots').select('*'),S.admin?S.sb.from('templates').select('*'):null,S.admin?null:S.sb.rpc('my_teams')]);
+ const[r,a,s2,t,tm]=await Promise.all([fetchAll('referees'),fetchAll('assignments'),fetchAll('slots'),S.admin?S.sb.from('templates').select('*'):null,S.admin?null:S.sb.rpc('my_teams')]);
  if(r.error||a.error||s2.error){console.warn(r.error,a.error,s2.error);toast('مشكلة في تحميل البيانات');return false}
  S.refs=r.data.map(mRef);S.assigns=a.data.map(mA);S.slots=s2.data.map(mS);
  S.tplOk=!t||!t.error;S.tpls=(t&&!t.error&&t.data?t.data:[]).map(x=>({id:x.id,name:x.name,type:x.type,venue:x.venue,time:(x.game_time||'').slice(0,5),note:x.note||'',dh:x.deadline_hours})).sort((x,y)=>x.name.localeCompare(y.name,'ar'));
@@ -63,7 +64,7 @@ async function logout(){try{if(PUSH_OK&&CFG.vapid){const reg=await navigator.ser
 function route(){if(S.admin)return mountAdmin();if(S.me)return drawReferee();$('#app').replaceChildren(h('div',{class:'empty card'},h('h2',{},'حسابك مش مربوط بحكم'),'تواصل مع المسؤول.',h('div',{style:'margin-top:10px'},h('button',{class:'btn gh',onclick:logout},'خروج'))))}
 function refresh(){if(S.admin)updAdmin();else if(S.me)drawReferee();drawHdr()}
 async function enter(){const{data:{session}}=await S.sb.auth.getSession();if(!session){drawHdr();mountLogin();return}
- const a=await S.sb.rpc('am_i_admin');S.admin=!!a.data;if(!await load()){return}
+ const a=await S.sb.rpc('am_i_admin');S.admin=!!a.data;if(!await load()){$('#app').replaceChildren(h('p',{class:'err',style:'text-align:center;margin-top:40px'},'مش قادر أوصل للسيرفر دلوقتي.'),h('div',{style:'text-align:center'},h('button',{class:'btn',onclick:enter},'جرّب تاني')));return}
  S.me=S.admin?null:(S.refs[0]?.id||null);sig=stamp();lastSync=Date.now();drawHdr();route();goLive();syncPush()}
 
 /* ---- login / register ---- */
@@ -211,7 +212,7 @@ function aBody(a,sl,c){const free=S.refs.filter(r=>!sl.some(s=>s.refId===r.id));
  const T=[['accepted','وافقوا'],['declined','رفضوا'],['pending','لسه ماردوش']];
  const add=h('select',{class:'addsel'},h('option',{value:''},'+ إضافة حكم'),free.map(r=>h('option',{value:r.id},r.name)));add.onchange=async()=>{if(!add.value)return;const rid=add.value;if(await db(S.sb.from('slots').insert({assignment_id:a.id,referee_id:rid}),'اتضاف'))notifyBox(a,[rid])};
  const rows=sl.filter(s=>s.status===tab).sort((x,y)=>slotRef(x).name.localeCompare(slotRef(y).name,'ar')).map(s=>{const r=slotRef(s);const sel=h('select',{},[['pending','لسه'],['accepted','وافق'],['declined','رفض']].map(([v,l])=>h('option',{value:v,selected:s.status===v},l)));sel.onchange=()=>db(S.sb.from('slots').update({status:sel.value,changed_by:'admin',updated_at:iso()}).eq('id',s.id));
-  return h('div',{class:'slot'},h('div',{class:'nm'},r.name,h('span',{class:'muted'},' · '+(r.area||'')),s.note?h('div',{class:'muted',style:'font-size:12px'},'«'+s.note+'»'):null,s.by==='admin'&&s.status!=='pending'?h('div',{class:'muted',style:'font-size:12px'},'(اتعدّل من المسؤول)'):null,s.by==='auto'?h('div',{class:'muted',style:'font-size:12px'},'(رفض تلقائي — انتهت المهلة)'):null),sel,h('a',{class:'btn sm sec',href:wa(r.phone,assignMsg(a,r)),target:'_blank',rel:'noopener',title:'واتساب'},ic('wa',16)),h('button',{class:'btn sm red',title:'شيل من التعيينة',onclick:()=>db(S.sb.from('slots').delete().eq('id',s.id),'اتشال')},ic('x',15)))});
+  return h('div',{class:'slot'},h('div',{class:'nm'},r.name,h('span',{class:'muted'},' · '+(r.area||'')),s.note?h('div',{class:'muted',style:'font-size:12px'},'«'+s.note+'»'):null,s.by==='admin'&&s.status!=='pending'?h('div',{class:'muted',style:'font-size:12px'},'(اتعدّل من المسؤول)'):null,s.by==='auto'?h('div',{class:'muted',style:'font-size:12px'},'(رفض تلقائي — انتهت المهلة)'):null),sel,h('a',{class:'btn sm sec',href:wa(r.phone,assignMsg(a,r)),target:'_blank',rel:'noopener',title:'واتساب'},ic('wa',16)),h('button',{class:'btn sm red',title:'شيل من التعيينة',onclick:()=>{if(confirm('تشيل '+r.name+' من التعيينة دي؟'))db(S.sb.from('slots').delete().eq('id',s.id),'اتشال')}},ic('x',15)))});
  return h('div',{class:'cb'},h('div',{class:'det'},h('span',{},ic('cal'),fmtDate(a.date)),a.deadline?h('span',{},ic('alarm'),'آخر رد: '+fmtDT(a.deadline)+(isLocked(a)?' (انتهت)':'')):null),a.note?h('div',{class:'muted'},a.note):null,
   h('div',{class:'cnts'},T.map(([k,l])=>h('button',{class:'cnt '+k+(tab===k?' on':''),onclick:()=>{S.cardTab[a.id]=k;updList()}},h('b',{},c[k]),h('span',{},l)))),
   rows.length?rows:h('div',{class:'muted',style:'padding:8px 0'},sl.length?'مفيش حد في القسم ده.':'لسه ماضفتش حكام للتعيينة دي.'),
