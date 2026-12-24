@@ -1,0 +1,30 @@
+# نسخة احتياطية يومية مشفّرة من قاعدة البيانات. بتتحفظ في Actions → backup → Artifacts (٩٠ يوم).
+# محتاج Secrets: SUPABASE_DB_URL (رابط الاتصال Session pooler) و BACKUP_PASSPHRASE (كلمة سر طويلة من عندك، احتفظ بيها في مكان تاني).
+name: backup
+on:
+  schedule:
+    - cron: "30 2 * * *"
+  workflow_dispatch:
+jobs:
+  dump:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: dump + encrypt
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          PASS: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          set -e
+          supabase db dump --db-url "$DB_URL" -f schema.sql
+          supabase db dump --db-url "$DB_URL" --data-only -f data.sql
+          tar czf backup.tgz schema.sql data.sql
+          openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:PASS -in backup.tgz -out "backup-$(date +%F).tgz.enc"
+          rm -f schema.sql data.sql backup.tgz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: backup
+          path: backup-*.tgz.enc
+          retention-days: 90
