@@ -10,9 +10,12 @@ self.addEventListener('push',e=>{
 });
 self.addEventListener('notificationclick',e=>{
   e.notification.close();
-  const u=new URL((e.notification.data&&e.notification.data.url)||'./',self.registration.scope).href;
+  let uu=new URL((e.notification.data&&e.notification.data.url)||'./',self.registration.scope);if(uu.origin!==self.location.origin)uu=new URL(self.registration.scope);const u=uu.href;
   e.waitUntil(self.clients.matchAll({type:'window',includeUncontrolled:true}).then(list=>{
     for(const c of list){if(c.url.startsWith(self.registration.scope)&&'focus' in c)return c.focus()}
     return self.clients.openWindow(u);
   }));
 });
+
+// لو المتصفح جدّد/لغى اشتراك الإشعارات، قول للتطبيق يعمل اشتراك جديد ويسجّله
+self.addEventListener('pushsubscriptionchange',e=>{e.waitUntil(self.clients.matchAll({includeUncontrolled:true}).then(l=>l.forEach(c=>c.postMessage({type:'resub'}))))});
